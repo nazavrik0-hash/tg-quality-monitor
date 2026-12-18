@@ -64,6 +64,12 @@ tg-quality-monitor/
 Общий модуль — `app/telegram/bot.py` (соединяет модули: БД, сбор, анализ,
 админ-интерфейс) и `app/main.py`.
 
+Подробнее:
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — архитектура, поток данных,
+  модель БД;
+- [docs/TELEGRAM_RESEARCH.md](docs/TELEGRAM_RESEARCH.md) — изучение Telegram
+  (Bot API vs TDLib), выбор способа сбора данных.
+
 ## Установка и запуск
 
 ### 1. PostgreSQL
