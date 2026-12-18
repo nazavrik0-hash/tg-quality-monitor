@@ -35,6 +35,7 @@ HELP_TEXT = """<b>Команды администратора</b>
 /analyze &lt;message_id&gt; — повторно проанализировать сообщение
 
 <b>Прочее</b>
+/id — показать ваш Telegram ID и ID этого чата
 /help — эта справка
 """
 
@@ -103,6 +104,7 @@ class AdminRouter:
         r = self.router
         r.message(Command("start"))(self.cmd_start)
         r.message(Command("help"))(self.cmd_help)
+        r.message(Command("id"))(self.cmd_id)
         r.message(Command("chats"))(self.cmd_chats)
         r.message(Command("history"))(self.cmd_history)
         r.message(Command("issues"))(self.cmd_issues)
@@ -145,6 +147,21 @@ class AdminRouter:
 
     async def cmd_help(self, message: TgMessage) -> None:
         await message.answer(HELP_TEXT)
+
+    async def cmd_id(self, message: TgMessage) -> None:
+        """Показывает ID отправителя и чата — чтобы заполнить ADMIN_IDS в .env."""
+        user_id = message.from_user.id if message.from_user else "—"
+        lines = [
+            f"👤 Ваш Telegram ID: <code>{user_id}</code>",
+            f"💬 ID этого чата: <code>{message.chat.id}</code>",
+        ]
+        if message.from_user is not None and message.from_user.id in self.settings.admin_ids:
+            lines.append("✅ Вы в списке администраторов (ADMIN_IDS).")
+        else:
+            lines.append(
+                "Добавьте этот ID в <code>ADMIN_IDS</code> в файле .env и перезапустите бота."
+            )
+        await message.answer("\n".join(lines))
 
     async def cmd_chats(self, message: TgMessage) -> None:
         if not await self._guard(message):
