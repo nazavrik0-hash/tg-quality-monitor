@@ -50,6 +50,9 @@ class Settings:
     # --- Telegram ---
     bot_token: str = ""
     admin_ids: List[int] = field(default_factory=list)
+    # Прокси для запросов к api.telegram.org (если Telegram заблокирован):
+    # например, http://127.0.0.1:40000 или socks5://127.0.0.1:1080
+    telegram_proxy: str = ""
 
     # --- PostgreSQL ---
     db_host: str = "localhost"
@@ -102,6 +105,7 @@ def get_settings() -> Settings:
     return Settings(
         bot_token=os.getenv("BOT_TOKEN", "").strip(),
         admin_ids=_get_int_list("ADMIN_IDS"),
+        telegram_proxy=os.getenv("TELEGRAM_PROXY", "").strip(),
         db_host=os.getenv("DB_HOST", "localhost"),
         db_port=_get_int("DB_PORT", 5432),
         db_name=os.getenv("DB_NAME", "tg_quality_db"),

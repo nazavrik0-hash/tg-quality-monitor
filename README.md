@@ -101,6 +101,7 @@ cp .env.example .env
 |---|---|---|---|
 | `BOT_TOKEN` | да | Токен Telegram-бота от @BotFather | `1234567890:AAH...` |
 | `ADMIN_IDS` | да | ID администраторов через запятую — кому разрешены команды бота | `123456789,987654321` |
+| `TELEGRAM_PROXY` | нет | Прокси для `api.telegram.org`, если Telegram заблокирован (HTTP/SOCKS5) | `http://127.0.0.1:40000` |
 | `DB_HOST` | да | Адрес сервера PostgreSQL | `localhost` |
 | `DB_PORT` | да | Порт PostgreSQL | `5432` |
 | `DB_NAME` | да | Имя базы данных | `tg_quality_db` |

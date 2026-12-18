@@ -7,6 +7,7 @@ from typing import Optional
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 
 from app.analysis.pipeline import QualityPipeline
@@ -26,8 +27,12 @@ def create_bot(settings: Optional[Settings] = None) -> Bot:
     settings = settings or get_settings()
     if not settings.bot_token:
         raise RuntimeError("BOT_TOKEN не задан в .env")
+    session = None
+    if settings.telegram_proxy:
+        session = AiohttpSession(proxy=settings.telegram_proxy)
     return Bot(
         token=settings.bot_token,
+        session=session,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
 
