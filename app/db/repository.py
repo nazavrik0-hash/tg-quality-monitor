@@ -133,8 +133,13 @@ def get_history(
     date_to: Optional[datetime] = None,
     limit: int = 50,
     offset: int = 0,
+    from_end: bool = True,
 ) -> List[Message]:
-    """История переписки с фильтрами (чат, пользователь, период)."""
+    """История переписки с фильтрами (чат, пользователь, период).
+
+    По умолчанию (``from_end=True``) возвращаются последние ``limit`` сообщений
+    в хронологическом порядке (старые -> новые).
+    """
     query = select(Message).options(
         selectinload(Message.user), selectinload(Message.chat)
     )
@@ -146,6 +151,11 @@ def get_history(
         query = query.where(Message.message_date >= date_from)
     if date_to is not None:
         query = query.where(Message.message_date <= date_to)
+    if from_end:
+        query = query.order_by(Message.message_date.desc(), Message.id.desc())
+        rows = list(session.scalars(query.offset(offset).limit(limit)))
+        rows.reverse()
+        return rows
     query = query.order_by(Message.message_date.asc(), Message.id.asc()).offset(offset).limit(limit)
     return list(session.scalars(query))
 

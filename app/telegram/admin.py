@@ -2,11 +2,12 @@
 """Административный интерфейс чат-бота (команды администратора в Telegram)."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
-from aiogram import F, Router
+from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message as TgMessage
 from sqlalchemy import select
@@ -15,7 +16,7 @@ from app.analysis.metrics import format_duration
 from app.config import Settings
 from app.db import repository
 from app.db.base import session_scope
-from app.db.models import Chat, Message as DbMessage, User
+from app.db.models import Message as DbMessage, User
 
 logger = logging.getLogger(__name__)
 
@@ -91,16 +92,6 @@ def _author_name(message: DbMessage) -> str:
     return name
 
 
-def _resolve_chat(session, options: Dict[str, str], positional: List[str]) -> Optional[Chat]:
-    """Чат из аргумента chat_id или текущий чат."""
-    chat_arg = options.get("chat") or (positional[0] if positional else None)
-    if chat_arg is not None:
-        tg_chat_id = _parse_int(chat_arg)
-        if tg_chat_id is not None:
-            return repository.get_chat(session, tg_chat_id)
-    return None
-
-
 class AdminRouter:
     """Роутер административных команд."""
 
@@ -125,9 +116,21 @@ class AdminRouter:
             return False
         return tg_user_id in self.settings.admin_ids
 
+    @staticmethod
+    def _pick_chat(session, message: TgMessage, options: Dict[str, str],
+                   positional: List[str]):
+        """Чат: явно переданный chat_id -> (чат, True), иначе текущий -> (чат, False)."""
+        chat_arg = options.get("chat") or (positional[0] if positional else None)
+        if chat_arg is not None:
+            tg_chat_id = _parse_int(chat_arg)
+            if tg_chat_id is None:
+                return None, True
+            return repository.get_chat(session, tg_chat_id), True
+        return repository.get_chat(session, message.chat.id), False
+
     async def _guard(self, message: TgMessage) -> bool:
         user_id = message.from_user.id if message.from_user else None
-        if not self.is_admin(user_id) and message.chat.type != "private":
+        if not self.is_admin(user_id):
             await message.reply("Нет доступа: команда только для администраторов.")
             return False
         return True
@@ -165,9 +168,10 @@ class AdminRouter:
             return
         positional, options = _parse_args(message.text or "")
         with session_scope() as session:
-            chat = _resolve_chat(session, options, positional)
-            if chat is None:
-                chat = repository.get_chat(session, message.chat.id)
+            chat, explicit = self._pick_chat(session, message, options, positional)
+            if explicit and chat is None:
+                await message.answer("Чат не найден. /chats покажет список chat_id.")
+                return
             if chat is None:
                 await message.answer("Чат не найден. Укажите chat_id: /chats покажет список.")
                 return
@@ -215,13 +219,15 @@ class AdminRouter:
         if severity not in {None, "low", "medium", "high"}:
             severity = None
         with session_scope() as session:
-            chat = _resolve_chat(session, options, positional)
-            if chat is None and (options.get("chat") or positional):
-                # chat_id не найден — возможно, передан в позиции
-                if options.get("chat"):
-                    await message.answer("Чат не найден.")
+            chat, explicit = self._pick_chat(session, message, options, positional)
+            if explicit:
+                if chat is None:
+                    await message.answer("Чат не найден. /chats покажет список chat_id.")
                     return
-            chat_id = chat.id if chat is not None else None
+                chat_id = chat.id
+            else:
+                # без явного chat_id — проблемы по всем чатам
+                chat_id = None
             issues = repository.list_issues(session, chat_id=chat_id, severity=severity, limit=limit)
             if not issues:
                 await message.answer("Проблем качества пока не найдено.")
@@ -244,7 +250,10 @@ class AdminRouter:
             return
         positional, options = _parse_args(message.text or "")
         with session_scope() as session:
-            chat = _resolve_chat(session, options, positional)
+            chat, explicit = self._pick_chat(session, message, options, positional)
+            if explicit and chat is None:
+                await message.answer("Чат не найден. /chats покажет список chat_id.")
+                return
             chat_id = chat.id if chat is not None else None
             stats = repository.get_stats(session, chat_id=chat_id)
             def f(v):
@@ -314,7 +323,7 @@ class AdminRouter:
             return
         await message.answer(f"Запускаю анализ сообщения #{msg_id}…")
         try:
-            self.analyzer(msg_id)
+            await asyncio.to_thread(self.analyzer, msg_id)
         except Exception as exc:  # noqa: BLE001
             await message.answer(f"Ошибка анализа: {exc}")
             return

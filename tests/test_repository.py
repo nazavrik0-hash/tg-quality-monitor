@@ -34,7 +34,7 @@ def test_history_filters(session, make_message):
     assert [m.text for m in after] == ["Сообщение 2", "Сообщение 3"]
 
     limited = repository.get_history(session, chat_id=m1.chat_id, limit=2)
-    assert [m.text for m in limited] == ["Сообщение 1", "Сообщение 2"]
+    assert [m.text for m in limited] == ["Сообщение 2", "Сообщение 3"]
 
 
 def test_interaction_response_time(session, make_message):
