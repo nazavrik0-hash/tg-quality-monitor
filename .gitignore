@@ -1,0 +1,30 @@
+# Секреты — никогда не коммитить
+.env
+*.env
+
+# Виртуальные окружения
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Логи и прочее
+*.log
+logs/
+dist/
+build/
