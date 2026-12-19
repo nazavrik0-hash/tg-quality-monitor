@@ -33,6 +33,12 @@ def test_parse_int():
     assert _parse_int("42") == 42
     assert _parse_int("abc", 5) == 5
     assert _parse_int(None) is None
+    # обёртки, которые пользователи часто копируют из /history и /issues
+    assert _parse_int("<34>") == 34
+    assert _parse_int("#34") == 34
+    assert _parse_int("№34") == 34
+    assert _parse_int("[34]") == 34
+    assert _parse_int("<34") == 34
 
 
 def test_is_admin(settings):

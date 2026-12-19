@@ -76,10 +76,12 @@ def _parse_date(value: Optional[str]) -> Optional[datetime]:
 
 
 def _parse_int(value: Optional[str], default: Optional[int] = None) -> Optional[int]:
+    """Преобразует строку в целое число, игнорируя обёртки вида <34>, #34, №34, [34]."""
     if value is None:
         return default
+    cleaned = str(value).strip().strip("<>[](){}#№").strip()
     try:
-        return int(value)
+        return int(cleaned)
     except ValueError:
         return default
 
@@ -298,7 +300,11 @@ class AdminRouter:
         positional, options = _parse_args(message.text or "")
         msg_id = _parse_int(positional[0] if positional else None)
         if msg_id is None:
-            await message.answer("Использование: /assessment &lt;message_id&gt;")
+            await message.answer(
+                "Использование: /assessment 34\n"
+                "34 — ID сообщения из /history (в скобках #34) или /issues (сообщение #34). "
+                "Скобки не нужны."
+            )
             return
         with session_scope() as session:
             db_msg = repository.get_message_with_relations(session, msg_id)
@@ -334,7 +340,10 @@ class AdminRouter:
         positional, options = _parse_args(message.text or "")
         msg_id = _parse_int(positional[0] if positional else None)
         if msg_id is None:
-            await message.answer("Использование: /analyze &lt;message_id&gt;")
+            await message.answer(
+                "Использование: /analyze 34\n"
+                "34 — ID сообщения из /history (в скобках #34). Скобки не нужны."
+            )
             return
         if self.analyzer is None:
             await message.answer("Анализатор недоступен.")
