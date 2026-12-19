@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
+from html import escape
 from typing import Dict, List, Optional, Tuple
 
 from aiogram import Router
@@ -218,13 +219,13 @@ class AdminRouter:
             if not messages:
                 await message.answer("Сообщений по заданным фильтрам не найдено.")
                 return
-            lines = [f"<b>История чата «{chat.title or chat.tg_chat_id}»</b> (посл. {len(messages)}):"]
+            lines = [f"<b>История чата «{escape(str(chat.title or chat.tg_chat_id))}»</b> (посл. {len(messages)}):"]
             for m in messages:
                 dt = m.message_date.strftime("%d.%m.%Y %H:%M") if m.message_date else "?"
                 text = (m.text or "").replace("\n", " ")
                 if len(text) > 200:
                     text = text[:200] + "…"
-                lines.append(f"[{dt}] {_author_name(m)}: {text} <i>(#{m.id})</i>")
+                lines.append(f"[{dt}] {escape(_author_name(m))}: {escape(text)} <i>(#{m.id})</i>")
             await message.answer("\n".join(lines))
 
     async def cmd_issues(self, message: TgMessage) -> None:
@@ -257,8 +258,8 @@ class AdminRouter:
                 text = (msg.text or "")[:120] if msg is not None else ""
                 msg_id = msg.id if msg is not None else "?"
                 lines.append(
-                    f"• <b>{issue.severity}</b> / {issue.category}: {issue.description}\n"
-                    f"   {who}: «{text}» <i>(сообщение #{msg_id})</i>"
+                    f"• <b>{escape(issue.severity)}</b> / {escape(issue.category)}: {escape(issue.description)}\n"
+                    f"   {escape(who)}: «{escape(text)}» <i>(сообщение #{msg_id})</i>"
                 )
             await message.answer("\n".join(lines))
 
@@ -277,7 +278,7 @@ class AdminRouter:
                 return "—" if v is None else f"{float(v):.1f}"
             lines = ["<b>Статистика качества</b>"]
             if chat is not None:
-                lines.append(f"Чат: {chat.title or chat.tg_chat_id}")
+                lines.append(f"Чат: {escape(str(chat.title or chat.tg_chat_id))}")
             lines += [
                 f"Сообщений: {stats['total_messages']}",
                 f"Средняя оценка: {f(stats['avg_score'])}",
@@ -297,7 +298,7 @@ class AdminRouter:
         positional, options = _parse_args(message.text or "")
         msg_id = _parse_int(positional[0] if positional else None)
         if msg_id is None:
-            await message.answer("Использование: /assessment <message_id>")
+            await message.answer("Использование: /assessment &lt;message_id&gt;")
             return
         with session_scope() as session:
             db_msg = repository.get_message_with_relations(session, msg_id)
@@ -312,19 +313,19 @@ class AdminRouter:
             def f(v):
                 return "—" if v is None else f"{float(v):.1f}"
             lines = [
-                f"<b>Оценка сообщения #{msg_id}</b> ({assessment.status})",
-                f"Автор: {_author_name(db_msg)}",
-                f"Текст: {(db_msg.text or '')[:300]}",
+                f"<b>Оценка сообщения #{msg_id}</b> ({escape(assessment.status)})",
+                f"Автор: {escape(_author_name(db_msg))}",
+                f"Текст: {escape((db_msg.text or '')[:300])}",
                 f"Оценка: {f(assessment.score)} | корректность {f(assessment.correctness)} | "
                 f"стиль {f(assessment.style)} | вежливость {f(assessment.politeness)} | "
                 f"токсичность {f(assessment.toxicity)} | стандарты {f(assessment.compliance)}",
                 f"Время ответа: {format_duration(assessment.response_time_seconds)}",
-                f"Вывод: {assessment.summary or '—'}",
+                f"Вывод: {escape(assessment.summary or '—')}",
             ]
             if assessment.issues:
                 lines.append("<b>Проблемы:</b>")
                 for issue in assessment.issues:
-                    lines.append(f"• {issue.severity} / {issue.category}: {issue.description}")
+                    lines.append(f"• {escape(issue.severity)} / {escape(issue.category)}: {escape(issue.description)}")
             await message.answer("\n".join(lines))
 
     async def cmd_analyze(self, message: TgMessage) -> None:
@@ -333,7 +334,7 @@ class AdminRouter:
         positional, options = _parse_args(message.text or "")
         msg_id = _parse_int(positional[0] if positional else None)
         if msg_id is None:
-            await message.answer("Использование: /analyze <message_id>")
+            await message.answer("Использование: /analyze &lt;message_id&gt;")
             return
         if self.analyzer is None:
             await message.answer("Анализатор недоступен.")
@@ -342,6 +343,6 @@ class AdminRouter:
         try:
             await asyncio.to_thread(self.analyzer, msg_id)
         except Exception as exc:  # noqa: BLE001
-            await message.answer(f"Ошибка анализа: {exc}")
+            await message.answer(f"Ошибка анализа: {escape(str(exc))}")
             return
         await message.answer(f"Анализ завершён: /assessment {msg_id}")
